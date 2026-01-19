@@ -138,7 +138,7 @@ export const sendOtpFn = createServerFn({ method: 'POST' })
 			.bind(address)
 			.run()
 
-		const isTestMode = import.meta.env.DEV
+		const isTestMode = env.VITE_TEMPO_ENV !== 'presto'
 
 		const otp = isTestMode ? TEST_OTP_CODE : generateOtp()
 		const codeHash = await hashValue(otp)

@@ -8,6 +8,7 @@ import {
 	useSetPhone,
 	useVerifyOtp,
 } from '#lib/onramp-contact'
+import { config } from '#lib/config'
 import { AddFunds } from './AddFunds'
 import LoaderIcon from '~icons/lucide/loader-2'
 import CheckIcon from '~icons/lucide/check'
@@ -330,6 +331,13 @@ function OtpStep(props: {
 			<p className="text-[12px] text-tertiary">
 				Enter the 6-digit code sent to your phone.
 			</p>
+
+			{!config.isMainnet && (
+				<p className="text-[11px] text-warning bg-warning/10 px-2 py-1 rounded">
+					<strong>Test mode:</strong> use{' '}
+					<span className="font-mono">000000</span> as your verification code
+				</p>
+			)}
 
 			<div className="relative">
 				<input
