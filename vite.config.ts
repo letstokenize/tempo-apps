@@ -44,7 +44,10 @@ export default defineConfig((config) => {
 		plugins: [
 			vitePluginAlias(),
 			showDevtools && devtools(),
-			cloudflare({ viteEnvironment: { name: 'ssr' } }),
+			cloudflare({
+				viteEnvironment: { name: 'ssr' },
+				configPath: './wrangler.json',
+			}),
 			tailwind(),
 			Icons({ compiler: 'jsx', jsx: 'react' }),
 			tanstack({
