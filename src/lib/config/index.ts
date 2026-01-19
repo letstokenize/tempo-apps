@@ -10,9 +10,9 @@ export const config = {
 	isMainnet,
 
 	onramp: {
-		enabled: isDev,
+		enabled: isDev || tempoEnv === 'moderato',
 		coinbasePayOrigin: 'https://pay.coinbase.com',
-		sandbox: isDev,
+		sandbox: isDev || tempoEnv === 'moderato',
 	},
 
 	devtools: {
