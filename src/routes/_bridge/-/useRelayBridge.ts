@@ -1,6 +1,7 @@
 import * as React from 'react'
 import type { Address } from 'viem'
 import { useConfig, useSwitchChain, useChainId } from 'wagmi'
+import type { Config } from 'wagmi'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { sendTransaction, waitForTransactionReceipt } from '@wagmi/core'
 import {
@@ -116,20 +117,18 @@ export function useRelayBridge(
 			})
 
 			setStatus('confirming')
-			const hash = await sendTransaction(config, {
+			const hash = await sendTransaction(config as unknown as Config, {
 				to: txData.to,
 				data: txData.data,
 				value: BigInt(txData.value),
-				// @ts-expect-error Bridge uses different wagmi config with different chains
 				chainId: txData.chainId,
 			})
 
 			setTxHash(hash)
 			setStatus('bridging')
 
-			await waitForTransactionReceipt(config, {
+			await waitForTransactionReceipt(config as unknown as Config, {
 				hash,
-				// @ts-expect-error Bridge uses different wagmi config with different chains
 				chainId: txData.chainId,
 			})
 
