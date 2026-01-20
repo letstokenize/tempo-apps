@@ -1,4 +1,5 @@
 import handler, { createServerEntry } from '@tanstack/react-start/server-entry'
+import { getRpcUrl } from '#lib/rpc'
 
 export const RPC_AUTH_COOKIE = 'rpc_auth'
 
@@ -68,8 +69,7 @@ function checkHttpAuth(request: Request): Response | null {
 async function checkRpcAuth(request: Request): Promise<Response | null> {
 	if (process.env.FORWARD_RPC_AUTH !== '1') return null
 
-	const rpcUrl = process.env.VITE_TEMPO_RPC_HTTP
-	if (!rpcUrl) return null
+	const rpcUrl = getRpcUrl(process.env.VITE_TEMPO_ENV)
 
 	const unauthorized = new Response('Unauthorized', {
 		status: 401,

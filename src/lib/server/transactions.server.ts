@@ -1,4 +1,4 @@
-import { createServerFn } from '@tanstack/react-start'
+import { createServerFn, getWebRequest } from '@tanstack/react-start'
 import { decodeAbiParameters } from 'viem'
 import type { Address } from 'ox'
 import {
@@ -6,6 +6,7 @@ import {
 	type KnownEvent,
 	type GetTokenMetadataFn,
 } from '#comps/activity'
+import { getRpcUrl } from '#lib/rpc'
 
 export type ApiTransaction = {
 	hash: string
@@ -61,32 +62,40 @@ async function getTempoEnv(): Promise<string | undefined> {
 	}
 }
 
-function getRpcUrl(tempoEnv: string | undefined): string {
-	return tempoEnv === 'moderato'
-		? 'https://rpc.tempo.xyz'
-		: 'https://rpc.presto.tempo.xyz'
-}
-
 function shouldUseAuth(tempoEnv: string | undefined): boolean {
 	return tempoEnv !== 'moderato'
+}
+
+function getAuthFromRequest(request: Request): string | null {
+	const authHeader = request.headers.get('Authorization')
+	if (authHeader) return authHeader
+
+	const cookies = request.headers.get('Cookie')
+	if (!cookies) return null
+	const match = cookies.match(/(?:^|;\s*)rpc_auth=([^;]+)/)
+	if (!match) return null
+	return `Basic ${match[1]}`
 }
 
 export const faucetFundAddress = createServerFn({ method: 'POST' })
 	.inputValidator((data: { address: string }) => data)
 	.handler(async ({ data }) => {
 		const { address } = data
-		const { env } = await import('cloudflare:workers')
-		const auth = env.PRESTO_RPC_AUTH as string | undefined
+		const request = getWebRequest()
+		const auth = getAuthFromRequest(request)
 		if (!auth) {
-			return { success: false as const, error: 'Auth not configured' }
+			return { success: false as const, error: 'Not authenticated' }
 		}
 
+		const tempoEnv = await getTempoEnv()
+		const rpcUrl = getRpcUrl(tempoEnv)
+
 		try {
-			const res = await fetch('https://rpc.presto.tempo.xyz', {
+			const res = await fetch(rpcUrl, {
 				method: 'POST',
 				headers: {
 					'Content-Type': 'application/json',
-					Authorization: `Basic ${btoa(auth)}`,
+					Authorization: auth,
 				},
 				body: JSON.stringify({
 					jsonrpc: '2.0',

@@ -17,8 +17,7 @@
 	],
 	"vars": {
 		"VITE_TEMPO_ENV": "presto",
-		"PRESTO_RPC_AUTH": "",
-		"HTTP_AUTH": ""
+		"FORWARD_RPC_AUTH": "1"
 	},
 	"env": {
 		"devnet": {
