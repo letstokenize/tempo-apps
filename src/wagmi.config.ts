@@ -16,6 +16,13 @@ import { KeyManager, webAuthn } from 'wagmi/tempo'
 
 const TEMPO_ENV = import.meta.env.VITE_TEMPO_ENV
 
+const rpId = (() => {
+	const hostname = globalThis.location?.hostname
+	if (!hostname) return undefined
+	const parts = hostname.split('.')
+	return parts.length > 2 ? parts.slice(-2).join('.') : hostname
+})()
+
 export type WagmiConfig = ReturnType<typeof getWagmiConfig>
 
 export const getTempoChain = createIsomorphicFn()
@@ -75,7 +82,7 @@ export function getWagmiConfig() {
 		connectors: [
 			webAuthn({
 				keyManager: KeyManager.http('https://keys.tempo.xyz'),
-				rpId: globalThis.location?.hostname,
+				rpId,
 			}),
 		],
 		multiInjectedProviderDiscovery: false,
