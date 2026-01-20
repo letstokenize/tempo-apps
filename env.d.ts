@@ -1,3 +1,15 @@
+declare namespace Cloudflare {
+	interface Env {
+		ENCRYPTION_KEY: string
+		TWILIO_ACCOUNT_SID: string
+		TWILIO_AUTH_TOKEN: string
+		TWILIO_PHONE_NUMBER: string
+		CB_API_KEY_ID: string
+		CB_API_KEY_SECRET: string
+		CB_WEBHOOK_SECRET: string
+	}
+}
+
 interface EnvironmentVariables {
 	readonly MODE: 'development' | 'production' | 'preview'
 	readonly VITE_TEMPO_ENV: 'moderato' | 'devnet' | 'presto'

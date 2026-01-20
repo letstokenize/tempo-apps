@@ -1,4 +1,5 @@
-import { createServerFn, getWebRequest } from '@tanstack/react-start'
+import { createServerFn } from '@tanstack/react-start'
+import { getRequest } from '@tanstack/react-start/server'
 import { decodeAbiParameters } from 'viem'
 import type { Address } from 'ox'
 import {
@@ -81,7 +82,7 @@ export const faucetFundAddress = createServerFn({ method: 'POST' })
 	.inputValidator((data: { address: string }) => data)
 	.handler(async ({ data }) => {
 		const { address } = data
-		const request = getWebRequest()
+		const request = getRequest()
 		const auth = getAuthFromRequest(request)
 		if (!auth) {
 			return { success: false as const, error: 'Not authenticated' }
