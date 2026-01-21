@@ -1,8 +1,8 @@
+'use client'
+
 import * as React from 'react'
 import {
 	type Connector,
-	deserialize,
-	type State,
 	useConnect,
 	useConnection,
 	useConnectors,
@@ -10,51 +10,23 @@ import {
 	useReadContract,
 } from 'wagmi'
 import { erc20Abi, formatUnits } from 'viem'
-import { createFileRoute } from '@tanstack/react-router'
 import { cx } from '#lib/css'
 import { Section } from '#comps/Section'
-import { useRelayBridge, type BridgeStatus } from '../-/useRelayBridge'
-import type { OriginChain, RelayQuote } from '../-/relay'
+import { useRelayBridge, type BridgeStatus } from '#lib/useRelayBridge'
+import type { OriginChain, RelayQuote } from '#lib/relay'
 import LoaderIcon from '~icons/lucide/loader-2'
 import CheckIcon from '~icons/lucide/check'
 import ArrowRightIcon from '~icons/lucide/arrow-right'
 import ExternalLinkIcon from '~icons/lucide/external-link'
 import WalletIcon from '~icons/lucide/wallet'
 import LogOutIcon from '~icons/lucide/log-out'
-import { isAddress } from 'viem'
-import { createServerFn } from '@tanstack/react-start'
-import { getCookie } from '@tanstack/react-start/server'
-import * as z from 'zod/mini'
 
-const tempoWagmiCookie = createServerFn().handler(() => {
-	const cookie = getCookie('wagmi.store')
+type BridgePageProps = {
+	tempoAddress: `0x${string}` | null
+}
 
-	try {
-		const deserialized = deserialize<{ state: State }>(cookie || '{}')
-		for (const [_, connection] of deserialized.state.connections) {
-			if (connection.connector.type !== 'webAuthn') continue
-			const address = connection.accounts.at(0)
-			if (!address) continue
-			return { address, has: true }
-		}
-		return { address: null, has: false }
-	} catch (error) {
-		console.error(error)
-		return { address: null, has: false }
-	}
-})
-
-export const Route = createFileRoute('/_bridge/bridge')({
-	validateSearch: z.object({ address: z.string() }),
-	component: RouteComponent,
-	loaderDeps: ({ search }) => [search.address],
-	loader: ({ deps: [address] }) =>
-		isAddress(address) ? { address } : tempoWagmiCookie(),
-})
-
-function RouteComponent() {
+export function BridgePage({ tempoAddress }: BridgePageProps) {
 	const { isConnected } = useConnection()
-	const { address: tempoAddress } = Route.useLoaderData()
 
 	return (
 		<div className="flex flex-col gap-2.5 w-full max-w-lg mx-auto px-4 py-6">
@@ -106,7 +78,7 @@ function WalletOption({
 	React.useEffect(() => {
 		;(async () => {
 			const provider = await connector.getProvider()
-			setReady(!!provider)
+			setReady(Boolean(provider))
 		})()
 	}, [connector])
 

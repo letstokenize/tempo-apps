@@ -34,5 +34,5 @@
 		}
 	},
 	"files": ["env.d.ts", "reset.d.ts", "worker-configuration.d.ts"],
-	"exclude": ["**/_/**", "node_modules", "onramp-service"]
+	"exclude": ["node_modules", "onramp-service"]
 }

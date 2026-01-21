@@ -296,8 +296,8 @@ export function Section(props: {
 									ref={mainContentRef}
 									className={
 										subscreen != null
-											? 'absolute inset-0 pointer-events-none'
-											: undefined
+											? 'absolute inset-0 pointer-events-none px-2'
+											: 'px-2'
 									}
 									{...(subscreen != null ? { inert: true } : {})}
 								>
@@ -307,8 +307,8 @@ export function Section(props: {
 									ref={subscreenContentRef}
 									className={
 										subscreen == null
-											? 'absolute inset-0 pointer-events-none'
-											: undefined
+											? 'absolute inset-0 pointer-events-none px-2'
+											: 'px-2'
 									}
 									style={
 										subscreen == null

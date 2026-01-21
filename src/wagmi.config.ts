@@ -1,15 +1,11 @@
-import { createIsomorphicFn, createServerFn } from '@tanstack/react-start'
-import { getRequestHeader } from '@tanstack/react-start/server'
 import { tempoDevnet, tempoLocalnet, tempoModerato } from 'viem/chains'
 import { tempoPresto } from './lib/chains'
 import {
 	cookieStorage,
-	cookieToInitialState,
 	createConfig,
 	createStorage,
 	fallback,
 	http,
-	serialize,
 	webSocket,
 } from 'wagmi'
 import { KeyManager, webAuthn } from 'wagmi/tempo'
@@ -20,48 +16,27 @@ const rpId = (() => {
 	const hostname = globalThis.location?.hostname
 	if (!hostname) return undefined
 	const parts = hostname.split('.')
-	return parts.length > 2 ? parts.slice(-2).join('.') : hostname
+	if (parts.length <= 2) return hostname
+	// workers.dev is a public suffix (https://publicsuffix.org/list/)
+	// use 3 parts instead of 2 (e.g. porto.workers.dev)
+	if (hostname.endsWith('.workers.dev')) return parts.slice(-3).join('.')
+	return parts.slice(-2).join('.')
 })()
 
 export type WagmiConfig = ReturnType<typeof getWagmiConfig>
 
-export const getTempoChain = createIsomorphicFn()
-	.client(() =>
-		TEMPO_ENV === 'moderato'
-			? tempoModerato
-			: TEMPO_ENV === 'devnet'
-				? tempoDevnet
-				: tempoPresto,
-	)
-	.server(() =>
-		TEMPO_ENV === 'moderato'
-			? tempoModerato
-			: TEMPO_ENV === 'devnet'
-				? tempoDevnet
-				: tempoPresto,
-	)
+export function getTempoChain() {
+	return TEMPO_ENV === 'moderato'
+		? tempoModerato
+		: TEMPO_ENV === 'devnet'
+			? tempoDevnet
+			: tempoPresto
+}
 
-const getRpcUrls = createIsomorphicFn()
-	.client(() => {
-		const chain = getTempoChain()
-		return chain.rpcUrls.default
-	})
-	.server(() => {
-		const chain = getTempoChain()
-		const isModerato = TEMPO_ENV === 'moderato'
-		// Moderato uses path-based key, mainnet (presto) uses HTTP Basic Auth
-		if (isModerato) {
-			return {
-				webSocket: chain.rpcUrls.default.webSocket.map(
-					(url: string) => `${url}/${process.env.TEMPO_RPC_KEY}`,
-				),
-				http: chain.rpcUrls.default.http.map(
-					(url: string) => `${url}/${process.env.TEMPO_RPC_KEY}`,
-				),
-			}
-		}
-		return chain.rpcUrls.default
-	})
+function getRpcUrls() {
+	const chain = getTempoChain()
+	return chain.rpcUrls.default
+}
 
 function getTempoTransport() {
 	const rpcUrls = getRpcUrls()
@@ -93,12 +68,6 @@ export function getWagmiConfig() {
 		} as never,
 	})
 }
-
-export const getWagmiStateSSR = createServerFn().handler(() => {
-	const cookie = getRequestHeader('cookie')
-	const initialState = cookieToInitialState(getWagmiConfig(), cookie)
-	return serialize(initialState || {})
-})
 
 declare module 'wagmi' {
 	interface Register {

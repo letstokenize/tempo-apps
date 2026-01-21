@@ -1,6 +1,5 @@
 name: Verify
 on:
-  pull_request:
   workflow_call:
   workflow_dispatch:
 
@@ -28,6 +27,3 @@ jobs:
 
       - name: Check types
         run: pnpm gen:types && pnpm check:types
-
-      - name: Build
-        run: pnpm build

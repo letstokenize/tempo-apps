@@ -1,6 +1,10 @@
-import { env } from 'cloudflare:workers'
 import { config } from '#lib/config'
 import { fulfillOnramp } from './fulfill'
+
+async function getEnv(): Promise<Cloudflare.Env> {
+	const { env } = await import('cloudflare:workers')
+	return env as Cloudflare.Env
+}
 
 export type OnrampTransactionEventType =
 	| 'onramp.transaction.created'
@@ -43,7 +47,9 @@ export type OnrampTransactionEvent = {
 export async function handleCoinbaseWebhook(
 	request: Request,
 ): Promise<Response> {
-	const webhookSecret = env.CB_WEBHOOK_SECRET as string | undefined
+	const env = await getEnv()
+	const webhookSecret = (env as { CB_WEBHOOK_SECRET?: string })
+		.CB_WEBHOOK_SECRET
 
 	if (!webhookSecret) {
 		console.error('[Coinbase Webhook] CB_WEBHOOK_SECRET not configured')

@@ -1,10 +1,9 @@
-import { env } from 'cloudflare:workers'
-import { getRequestHeader } from '@tanstack/react-start/server'
-import { createServerFn } from '@tanstack/react-start'
+'use server'
+
 import { getAddress } from 'viem'
 import * as z from 'zod'
-import { createOnrampOrder } from './onramp'
 import { config } from '#lib/config'
+import { createOnrampOrder } from './onramp'
 
 const createOrderSchema = z.object({
 	address: z
@@ -19,37 +18,57 @@ const createOrderSchema = z.object({
 
 type CreateOrderInput = z.input<typeof createOrderSchema>
 
-export const createOnrampOrderFn = createServerFn({ method: 'POST' })
-	.inputValidator((input: CreateOrderInput) => createOrderSchema.parse(input))
-	.handler(async ({ data }) => {
-		const { address, amount, email, phoneNumber, phoneNumberVerifiedAt } = data
-
-		const cbApiKeyId = env.CB_API_KEY_ID as string | undefined
-		const cbApiKeySecret = env.CB_API_KEY_SECRET as string | undefined
-
-		if (!cbApiKeyId || !cbApiKeySecret) {
-			throw new Error('Coinbase API credentials not configured')
+async function getCoinbaseCredentials(): Promise<{
+	keyId: string | undefined
+	keySecret: string | undefined
+}> {
+	try {
+		const { env } = await import('cloudflare:workers')
+		const e = env as unknown as Record<string, string | undefined>
+		return {
+			keyId: e.CB_API_KEY_ID,
+			keySecret: e.CB_API_KEY_SECRET,
 		}
+	} catch {
+		return {
+			keyId: process.env.CB_API_KEY_ID,
+			keySecret: process.env.CB_API_KEY_SECRET,
+		}
+	}
+}
 
-		const origin = getRequestHeader('origin') ?? getRequestHeader('host') ?? ''
-		const appDomain = new URL(
-			origin.startsWith('http') ? origin : `https://${origin}`,
-		).host
+function getAppDomain(): string {
+	if (config.tempoEnv === 'presto') return 'app.tempo.xyz'
+	if (config.tempoEnv === 'moderato') return 'app.moderato.tempo.xyz'
+	if (config.tempoEnv === 'devnet') return 'app.devnet.tempo.xyz'
+	return 'localhost'
+}
 
-		const result = await createOnrampOrder({
-			keyId: cbApiKeyId,
-			keySecret: cbApiKeySecret,
-			destinationAddress: address,
-			destinationNetwork: 'base',
-			domain: appDomain,
-			email: email ?? `${address.slice(0, 10)}@tempo.xyz`,
-			phoneNumber: phoneNumber ?? '+17147147144',
-			phoneNumberVerifiedAt: phoneNumberVerifiedAt ?? new Date().toISOString(),
-			purchaseAmount: amount.toFixed(2),
-			sandbox: config.onramp.sandbox,
-		})
+export async function createOnrampOrderFn(input: CreateOrderInput) {
+	const data = createOrderSchema.parse(input)
+	const { address, amount, email, phoneNumber, phoneNumberVerifiedAt } = data
 
-		console.log('Created onramp order:', result.orderId)
+	const { keyId: cbApiKeyId, keySecret: cbApiKeySecret } =
+		await getCoinbaseCredentials()
 
-		return result
+	if (!cbApiKeyId || !cbApiKeySecret) {
+		throw new Error('Coinbase API credentials not configured')
+	}
+
+	const result = await createOnrampOrder({
+		keyId: cbApiKeyId,
+		keySecret: cbApiKeySecret,
+		destinationAddress: address,
+		destinationNetwork: 'base',
+		domain: getAppDomain(),
+		email: email ?? `${address.slice(0, 10)}@tempo.xyz`,
+		phoneNumber: phoneNumber ?? '+17147147144',
+		phoneNumberVerifiedAt: phoneNumberVerifiedAt ?? new Date().toISOString(),
+		purchaseAmount: amount.toFixed(2),
+		sandbox: config.onramp.sandbox,
 	})
+
+	console.log('Created onramp order:', result.orderId)
+
+	return result
+}

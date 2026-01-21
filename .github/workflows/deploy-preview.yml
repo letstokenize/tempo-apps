@@ -1,0 +1,117 @@
+name: Deploy Preview
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-preview-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  NODE_ENV: production
+  WRANGLER_SEND_METRICS: false
+
+jobs:
+  verify:
+    name: Checks
+    uses: ./.github/workflows/verify.yml
+    secrets: inherit
+
+  deploy:
+    name: Deploy ${{ matrix.env }}
+    runs-on: ubuntu-latest
+    needs: verify
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        env: [moderato, presto]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/install-dependencies
+      - name: Deploy
+        id: deploy
+        uses: ./.github/actions/deploy
+        with:
+          environment: ${{ matrix.env }}
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Save result
+        if: always()
+        run: |
+          mkdir -p results
+          echo '{"env":"${{ matrix.env }}","status":"${{ steps.deploy.outputs.status }}","url":"${{ steps.deploy.outputs.url }}"}' > results/${{ matrix.env }}.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: deploy-${{ matrix.env }}
+          path: results/
+
+  post-table:
+    name: Post Table
+    runs-on: ubuntu-latest
+    needs: deploy
+    if: always() && needs.verify.result == 'success'
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: deploy-*
+          merge-multiple: true
+      - name: Post table
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const fs = require('fs')
+            const sha = '${{ github.event.pull_request.head.sha }}'.slice(0, 7)
+            const time = new Date().toISOString()
+            const formatted = new Date(time).toLocaleString('en-US', {
+              month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'UTC'
+            }) + ' UTC'
+
+            const deployments = fs.readdirSync('.').filter(f => f.endsWith('.json')).map(f => JSON.parse(fs.readFileSync(f)))
+            deployments.sort((a, b) => a.env.localeCompare(b.env))
+
+            const rows = deployments.map(d => {
+              const status = d.status === 'success' ? '✓ Ready' : '✗ Failed'
+              const preview = d.status === 'success' && d.url ? '[Open](' + d.url + ')' : '-'
+              return `| ${d.env} | ${status} | ${preview} |`
+            })
+
+            const commitUrl = `https://github.com/${context.repo.owner}/${context.repo.repo}/commit/${{ github.event.pull_request.head.sha }}`
+            const body = [
+              '<!-- cloudflare-deployments -->',
+              '### Preview',
+              '',
+              '[' + sha + '](' + commitUrl + ') · ' + formatted,
+              '',
+              '| Environment | Status | Preview |',
+              '|-------------|--------|---------|',
+              rows.join('\n'),
+            ].join('\n')
+
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            })
+
+            const existing = comments.find(c => c.body.includes('<!-- cloudflare-deployments -->'))
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body
+              })
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body
+              })
+            }

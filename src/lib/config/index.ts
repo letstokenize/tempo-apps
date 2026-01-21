@@ -8,11 +8,11 @@ export const config = {
 	tempoEnv,
 	isDev,
 	isMainnet,
-
 	onramp: {
 		enabled: isDev || tempoEnv === 'moderato',
 		coinbasePayOrigin: 'https://pay.coinbase.com',
 		sandbox: isDev || tempoEnv === 'moderato',
+		useTestOtpCode: isDev || !isMainnet,
 	},
 
 	devtools: {

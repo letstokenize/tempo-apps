@@ -1,14 +1,10 @@
 import {
 	http,
 	injected,
-	serialize,
 	createConfig,
 	cookieStorage,
 	createStorage,
-	cookieToInitialState,
 } from 'wagmi'
-import { createServerFn } from '@tanstack/react-start'
-import { getRequestHeader } from '@tanstack/react-start/server'
 import { coinbaseWallet } from 'wagmi/connectors'
 import { sepolia, tempoModerato, baseSepolia } from 'wagmi/chains'
 
@@ -34,9 +30,3 @@ export function getBridgeWagmiConfig() {
 		},
 	})
 }
-
-export const getBridgeWagmiStateSSR = createServerFn().handler(() => {
-	const cookie = getRequestHeader('cookie')
-	const initialState = cookieToInitialState(getBridgeWagmiConfig(), cookie)
-	return serialize(initialState || {})
-})

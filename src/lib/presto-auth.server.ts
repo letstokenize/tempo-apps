@@ -1,7 +1,10 @@
-import { env } from 'cloudflare:workers'
-
-export function getPrestoAuthSync(): string | undefined {
-	const auth = env.PRESTO_RPC_AUTH as string | undefined
-	if (!auth) return undefined
-	return `Basic ${btoa(auth)}`
+export async function getPrestoAuth(): Promise<string | undefined> {
+	try {
+		const { env } = await import('cloudflare:workers')
+		const auth = (env as { PRESTO_RPC_AUTH?: string }).PRESTO_RPC_AUTH
+		if (!auth) return undefined
+		return `Basic ${btoa(auth)}`
+	} catch {
+		return undefined
+	}
 }
