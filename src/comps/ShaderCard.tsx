@@ -117,7 +117,8 @@ out vec4 fragColor;
 
 uniform float u_time;
 uniform vec2 u_resolution;
-uniform float u_intensity;
+uniform float u_startIntensity;
+uniform float u_targetIntensity;
 uniform float u_rotationSpeed;
 uniform vec2 u_driftAmplitude;
 uniform vec2 u_driftSpeed;
@@ -126,7 +127,9 @@ uniform float u_pulseBase;
 uniform float u_pulseAmplitude;
 uniform float u_pulseSpeed;
 uniform vec3 u_baseColor;
-uniform vec3 u_colors[${MAX_GRADIENT_COLORS}];
+uniform vec3 u_startColors[${MAX_GRADIENT_COLORS}];
+uniform vec3 u_targetColors[${MAX_GRADIENT_COLORS}];
+uniform float u_colorLerpT;
 uniform int u_colorCount;
 
 const float PI = 3.14159265359;
@@ -139,12 +142,14 @@ vec3 getGradientColor(float angle) {
 	idx = idx - (idx / u_colorCount) * u_colorCount;
 	if (idx < 0) idx += u_colorCount;
 
-	return u_colors[idx];
+	vec3 startColor = u_startColors[idx];
+	vec3 targetColor = u_targetColors[idx];
+	return mix(startColor, targetColor, u_colorLerpT);
 }
 
 void main() {
 	vec2 uv = v_uv;
-	float intensity = u_intensity;
+	float intensity = mix(u_startIntensity, u_targetIntensity, u_colorLerpT);
 
 	float posX = u_basePos.x + sin(u_time * u_driftSpeed.x) * u_driftAmplitude.x * intensity;
 	float posY = u_basePos.y + cos(u_time * u_driftSpeed.y) * u_driftAmplitude.y * intensity;
@@ -626,13 +631,15 @@ export interface ShaderCardProps {
 	onReady?: () => void
 }
 
+const COLOR_LERP_DURATION = 500
+
 export function ShaderCard({
 	className,
 	ambientColors,
 	ambientIntensity,
 	onReady,
 }: ShaderCardProps) {
-	const colors =
+	const targetColors =
 		ambientColors && ambientColors.length > 0
 			? ambientColors
 			: DEFAULT_AMBIENT_COLORS
@@ -640,6 +647,28 @@ export function ShaderCard({
 	const canvasRef = React.useRef<HTMLCanvasElement>(null)
 	const startTimeRef = React.useRef<number | null>(null)
 	const onReadyCalledRef = React.useRef(false)
+
+	const startColorsRef =
+		React.useRef<Array<[number, number, number]>>(targetColors)
+	const targetColorsRef =
+		React.useRef<Array<[number, number, number]>>(targetColors)
+	const colorLerpStartTimeRef = React.useRef<number | null>(null)
+
+	const colorsChanged = targetColors.some(
+		(c, i) => Math.abs(c[0] - (targetColorsRef.current[i]?.[0] ?? 0)) > 0.001,
+	)
+	if (colorsChanged) {
+		startColorsRef.current = targetColorsRef.current
+		colorLerpStartTimeRef.current = null
+	}
+	targetColorsRef.current = targetColors
+
+	const startIntensityRef = React.useRef(intensity)
+	const targetIntensityRef = React.useRef(intensity)
+	if (colorsChanged) {
+		startIntensityRef.current = targetIntensityRef.current
+	}
+	targetIntensityRef.current = intensity
 
 	React.useEffect(() => {
 		const canvas = canvasRef.current
@@ -720,13 +749,17 @@ export function ShaderCard({
 
 		const resize = () => {
 			const dpr = window.devicePixelRatio || 1
-			canvas.width = canvas.clientWidth * dpr
-			canvas.height = canvas.clientHeight * dpr
+			const width = canvas.clientWidth * dpr
+			const height = canvas.clientHeight * dpr
+			if (width === 0 || height === 0) return
+			canvas.width = width
+			canvas.height = height
 			gl.viewport(0, 0, canvas.width, canvas.height)
 			setupFramebuffers(canvas.width, canvas.height)
 		}
 		resize()
-		window.addEventListener('resize', resize)
+		const resizeObserver = new ResizeObserver(resize)
+		resizeObserver.observe(canvas)
 
 		const setupPositionAttrib = (program: WebGLProgram) => {
 			const positionLocation = gl.getAttribLocation(program, 'a_position')
@@ -743,6 +776,22 @@ export function ShaderCard({
 			const time = elapsed / 16.67
 			const wordmarkTime =
 				(elapsed % WORDMARK_ANIMATION_DURATION) / WORDMARK_ANIMATION_DURATION
+
+			const startRaw = startColorsRef.current
+			const targetRaw = targetColorsRef.current
+			const startColors: Array<[number, number, number]> = []
+			const targetColorsFull: Array<[number, number, number]> = []
+			for (let i = 0; i < MAX_GRADIENT_COLORS; i++) {
+				startColors.push(startRaw[i % startRaw.length])
+				targetColorsFull.push(targetRaw[i % targetRaw.length])
+			}
+
+			if (colorLerpStartTimeRef.current === null) {
+				colorLerpStartTimeRef.current = timestamp
+			}
+			const lerpElapsed = timestamp - colorLerpStartTimeRef.current
+			const lerpT = Math.min(1, lerpElapsed / COLOR_LERP_DURATION)
+			const easedT = 1 - (1 - lerpT) ** 3
 
 			if (!fb1 || !fb2) {
 				animationId = requestAnimationFrame(render)
@@ -766,8 +815,12 @@ export function ShaderCard({
 				currentHeight,
 			)
 			gl.uniform1f(
-				gl.getUniformLocation(gradientProgram, 'u_intensity'),
-				intensity,
+				gl.getUniformLocation(gradientProgram, 'u_startIntensity'),
+				startIntensityRef.current,
+			)
+			gl.uniform1f(
+				gl.getUniformLocation(gradientProgram, 'u_targetIntensity'),
+				targetIntensityRef.current,
 			)
 			gl.uniform1f(
 				gl.getUniformLocation(gradientProgram, 'u_rotationSpeed'),
@@ -809,19 +862,31 @@ export function ShaderCard({
 				baseColor[2],
 			)
 
-			const colorData = new Float32Array(MAX_GRADIENT_COLORS * 3)
-			for (let i = 0; i < colors.length && i < MAX_GRADIENT_COLORS; i++) {
-				colorData[i * 3] = colors[i][0]
-				colorData[i * 3 + 1] = colors[i][1]
-				colorData[i * 3 + 2] = colors[i][2]
+			const startColorData = new Float32Array(MAX_GRADIENT_COLORS * 3)
+			const targetColorData = new Float32Array(MAX_GRADIENT_COLORS * 3)
+			for (let i = 0; i < MAX_GRADIENT_COLORS; i++) {
+				startColorData[i * 3] = startColors[i][0]
+				startColorData[i * 3 + 1] = startColors[i][1]
+				startColorData[i * 3 + 2] = startColors[i][2]
+				targetColorData[i * 3] = targetColorsFull[i][0]
+				targetColorData[i * 3 + 1] = targetColorsFull[i][1]
+				targetColorData[i * 3 + 2] = targetColorsFull[i][2]
 			}
 			gl.uniform3fv(
-				gl.getUniformLocation(gradientProgram, 'u_colors'),
-				colorData,
+				gl.getUniformLocation(gradientProgram, 'u_startColors'),
+				startColorData,
+			)
+			gl.uniform3fv(
+				gl.getUniformLocation(gradientProgram, 'u_targetColors'),
+				targetColorData,
+			)
+			gl.uniform1f(
+				gl.getUniformLocation(gradientProgram, 'u_colorLerpT'),
+				easedT,
 			)
 			gl.uniform1i(
 				gl.getUniformLocation(gradientProgram, 'u_colorCount'),
-				Math.min(colors.length, MAX_GRADIENT_COLORS),
+				MAX_GRADIENT_COLORS,
 			)
 
 			gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
@@ -1108,10 +1173,10 @@ export function ShaderCard({
 		animationId = requestAnimationFrame(render)
 
 		return () => {
-			window.removeEventListener('resize', resize)
+			resizeObserver.disconnect()
 			cancelAnimationFrame(animationId)
 		}
-	}, [colors, intensity, onReady])
+	}, [onReady])
 
 	return (
 		<canvas

@@ -128,7 +128,7 @@ export function Intro() {
 		// 0. Centered wordmark disappears
 		waapi.animate(centeredWordmark, {
 			opacity: [1, 0],
-			scale: [1, 0.95],
+			scale: [1, 0.9],
 			ease: spring({
 				mass: 1,
 				stiffness: 8000,
@@ -148,28 +148,40 @@ export function Intro() {
 			delay: 80,
 		})
 
-		// 2. Wordmark and tagline appear staggered
-		waapi.animate([wordmark, tagline], {
+		// 2. Wordmark appears
+		waapi.animate(wordmark, {
 			opacity: [0, 1],
-			scale: [0.97, 1],
+			scale: [0.8, 1],
 			ease: spring({
 				mass: 1,
 				stiffness: 4000,
 				damping: 200,
 			}),
-			delay: stagger(80, { start: 120 }),
+			delay: 240,
 		})
 
-		// 3. Buttons appear staggered with translateX
+		// 3. Tagline appears
+		waapi.animate(tagline, {
+			opacity: [0, 1],
+			scale: [0.9, 1],
+			ease: spring({
+				mass: 1,
+				stiffness: 4000,
+				damping: 200,
+			}),
+			delay: 280,
+		})
+
+		// 4. Buttons appear staggered
 		waapi.animate([button1, button2], {
 			opacity: [0, 1],
-			scale: [0.97, 1],
+			scale: [0.9, 1],
 			ease: spring({
 				mass: 1,
 				stiffness: 2000,
 				damping: 200,
 			}),
-			delay: stagger(60, { start: 300 }),
+			delay: stagger(60, { start: 400 }),
 		})
 	}, [])
 
@@ -194,13 +206,7 @@ export function Intro() {
 				<TempoWordmark />
 			</div>
 			<div className="relative flex flex-col items-start gap-y-2 z-10 max-md:gap-y-1.5 row-start-2 col-start-1">
-				<div
-					ref={wordmarkRef}
-					style={{
-						opacity: isReady ? undefined : 0,
-						transformOrigin: 'left center',
-					}}
-				>
+				<div ref={wordmarkRef} style={{ opacity: isReady ? undefined : 0 }}>
 					<TempoWordmark />
 				</div>
 				<p
@@ -209,7 +215,6 @@ export function Intro() {
 					style={{
 						opacity: isReady ? undefined : 0,
 						color: 'light-dark(#505050, rgba(255,255,255,0.7))',
-						transformOrigin: 'left center',
 					}}
 				>
 					{t('intro.tagline')}
@@ -221,7 +226,6 @@ export function Intro() {
 						style={{
 							color: 'light-dark(#505050, white)',
 							opacity: isReady ? undefined : 0,
-							transformOrigin: 'center',
 						}}
 						href="https://tempo.xyz"
 						rel="noreferrer"
@@ -236,7 +240,6 @@ export function Intro() {
 						style={{
 							color: 'light-dark(#505050, white)',
 							opacity: isReady ? undefined : 0,
-							transformOrigin: 'center',
 						}}
 						href="https://docs.tempo.xyz"
 						rel="noreferrer"
