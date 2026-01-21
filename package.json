@@ -18,6 +18,7 @@
 		"bundle:analyze:json": "ANALYZE_JSON=true pnpm build",
 		"bundle:diff": "node --experimental-strip-types scripts/bundle-diff.ts",
 		"bundle:save": "node --experimental-strip-types scripts/bundle-diff.ts --save",
+		"get-webhook-secret": "node --experimental-strip-types scripts/get-webhook-secret.ts",
 		"check": "pnpm check:biome && pnpm check:types",
 		"check:biome": "biome check --write --unsafe",
 		"check:types": "tsgo --project tsconfig.json --noEmit",
@@ -49,6 +50,7 @@
 	"devDependencies": {
 		"@biomejs/biome": "^2.3.11",
 		"@cloudflare/vite-plugin": "^1.21.0",
+		"@coinbase/cdp-sdk": "^1.43.1",
 		"@hiogawa/node-loader-cloudflare": "^0.0.2",
 		"@iconify/json": "^2.2.428",
 		"@svgr/core": "^8.1.0",

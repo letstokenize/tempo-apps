@@ -13,7 +13,7 @@
 		{
 			"binding": "DB",
 			"database_name": "app-db-presto",
-			"database_id": "1c1dbae2-1cce-49ea-991d-9a502b753d3e"
+			"database_id": "25aa03b6-df9c-45a9-b8cf-cdc5b16f6f47"
 		}
 	],
 	"vars": {
@@ -41,7 +41,9 @@
 				}
 			],
 			"vars": {
-				"VITE_TEMPO_ENV": "devnet"
+				"VITE_TEMPO_ENV": "devnet",
+				"PRESTO_RPC_AUTH": "",
+				"HTTP_AUTH": ""
 			},
 			"workers_dev": true,
 			"observability": {
@@ -74,7 +76,9 @@
 				}
 			],
 			"vars": {
-				"VITE_TEMPO_ENV": "moderato"
+				"VITE_TEMPO_ENV": "moderato",
+				"PRESTO_RPC_AUTH": "",
+				"HTTP_AUTH": ""
 			},
 			"workers_dev": true,
 			"observability": {
@@ -113,11 +117,13 @@
 				{
 					"binding": "DB",
 					"database_name": "app-db-presto",
-					"database_id": "1c1dbae2-1cce-49ea-991d-9a502b753d3e"
+					"database_id": "25aa03b6-df9c-45a9-b8cf-cdc5b16f6f47"
 				}
 			],
 			"vars": {
-				"VITE_TEMPO_ENV": "presto"
+				"VITE_TEMPO_ENV": "presto",
+				"PRESTO_RPC_AUTH": "",
+				"HTTP_AUTH": ""
 			},
 			"workers_dev": true,
 			"observability": {
